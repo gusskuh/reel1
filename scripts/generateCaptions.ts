@@ -48,7 +48,8 @@ export async function generateCaptions(
       model: "whisper-1",
       response_format: "verbose_json",
       timestamp_granularities: ["word", "segment"],
-    } as Parameters<typeof client.audio.transcriptions.create>[0]);
+      stream: false,
+    });
     segments = response.segments;
     words = normalizeWhisperWords(response.words);
   } catch (error: any) {

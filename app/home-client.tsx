@@ -469,7 +469,7 @@ export default function HomeClient({
                 >
                   {nicheDisplayLabel(niche)}
                 </span>{" "}
-                reels on Auto-Pilot
+                reels in minutes
               </>
             ) : (
               <>
@@ -484,7 +484,8 @@ export default function HomeClient({
                 >
                   faceless AI reels
                 </span>
-                <br />on Auto-Pilot.
+                <br />
+                in minutes.
               </>
             )}
           </h1>
@@ -877,7 +878,7 @@ export default function HomeClient({
                           cursor: tiktokPublishing ? "not-allowed" : "pointer",
                         }}
                       >
-                        {tiktokPublishing ? "Posting…" : "Post to TikTok"}
+                        {tiktokPublishing ? "Sending…" : "Send to TikTok inbox"}
                       </button>
                     )}
 
@@ -1130,7 +1131,7 @@ export default function HomeClient({
                 position: "relative",
               }}
             >
-              Get started with ReelGen today and create engaging reels for TikTok and YouTube on autopilot.
+              Get started with ReelGen today — generate ready-to-post reels for TikTok and YouTube Shorts.
             </p>
             <Link
               href="/register"

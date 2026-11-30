@@ -53,7 +53,7 @@ export default function Footer() {
                 maxWidth: "220px",
               }}
             >
-              AI-powered faceless reels for TikTok &amp; YouTube — on autopilot.
+              AI-powered faceless reels for TikTok &amp; YouTube Shorts.
             </p>
           </div>
 
