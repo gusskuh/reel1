@@ -24,12 +24,19 @@ export async function generateReelScript(
   const prompt =
     niche === "financial"
       ? `
-You are a financial content creator making short social media reels.
+You write high-retention faceless finance TikTok/Reels scripts (~${MAX_REEL_DURATION_SEC} seconds spoken).
 
-Summarize this news article in a conversational and energetic tone that would fit a 30-second video.
-Make it clear, engaging, and suitable for a general audience — not too technical.
+Structure (follow this order; do not label the sections out loud):
+1) HOOK (first sentence): Name the company/ticker/event + the shock or dollar/percent stakes. Never open with "Big news from…", "In today's market…", or "Analysts say…".
+2) WHAT HAPPENED (1–2 sentences): The concrete fact from the article.
+3) WHY IT MATTERS (1–2 sentences): Why a normal viewer or trader should care — plain English.
+4) CLOSE: One punchy takeaway or a yes/no question ("buying, holding, or sitting this out?"). Do NOT give personalized investment advice.
 
-Include a one-line hook at the start, then the main point, and a closing line that feels complete.
+Rules:
+- Sound urgent and clear, like a sharp news creator — not a sell-side note.
+- Skip filler: price-target raises, "maintains overweight", "expected to report" unless that IS the story.
+- Use numbers only if they appear in the article. Do not invent prices, IPO dates, or market-cap figures.
+- No hashtags, no "subscribe", no disclaimer speech (disclaimer is on-screen separately).
 
 News title: ${input.title}
 
@@ -37,12 +44,15 @@ Content:
 ${input.content}
 `
       : `
-You are a news creator making short social media reels for a general audience.
+You write high-retention faceless news TikTok/Reels scripts for ${label} (~${MAX_REEL_DURATION_SEC} seconds).
 
-Summarize this ${label} story in a conversational, energetic tone for a 30-second video.
-Stay accurate to the article — clear and engaging, not sensationalized.
+Structure (do not label sections out loud):
+1) HOOK: Specific, concrete first line — who/what + why it matters now.
+2) WHAT HAPPENED: The core fact from the article.
+3) WHY IT MATTERS: One clear implication for a general audience.
+4) CLOSE: Short takeaway or question to spark comments.
 
-Include a one-line hook at the start, then the main point, and a closing line that feels complete.
+Stay accurate — not sensationalized. No hashtags. No invented facts.
 
 News title: ${input.title}
 

@@ -14,6 +14,7 @@ import { uploadToTikTok, generateTikTokMetadata } from "./uploadToTikTok";
 import { uploadToX, generateXMetadata } from "./uploadToX";
 import { uploadToInstagram, generateInstagramMetadata } from "./uploadToInstagram";
 import { extractTickerFromNews } from "../lib/extractTickerSymbol";
+import { fetchQuoteProof } from "../lib/fetchQuoteProof";
 
 async function main() {
   try {
@@ -46,7 +47,12 @@ async function main() {
 
     console.log("🎥 Step 4: Fetching video scenes...");
 
-    const scenes = await generateSceneVideos(script);
+    const scenes = await generateSceneVideos(script, "financial district skyline", {
+      title: news.title,
+      content: news.content,
+      tickerSymbol,
+      niche: "financial",
+    });
     if (!scenes) {
       console.error("❌ No scenes generated.");
       return;
@@ -76,11 +82,14 @@ async function main() {
     }
     console.log(`✅ Captions saved: ${captionsPath}\n`);
 
+    const quoteProof = tickerSymbol ? await fetchQuoteProof(tickerSymbol) : null;
     const videoPath = await createDynamicVideo({
       scenes: sceneSegments,
       voicePath: voice,
       captionFile: captionsPath,
       tickerSymbol: tickerSymbol,
+      showDisclaimer: true,
+      quoteProof,
     });
 
     console.log(`✅ Video created: ${videoPath}\n`);

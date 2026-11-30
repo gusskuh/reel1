@@ -22,6 +22,7 @@ import { generateSceneVideos } from "../scripts/fetchSceneVideos";
 import { generateCaptions } from "../scripts/generateCaptions";
 import { createDynamicVideo } from "../scripts/createDynamicVideo";
 import { capAudioDurationInPlace } from "./capAudioDuration";
+import { fetchQuoteProof } from "./fetchQuoteProof";
 
 export type { Niche } from "./nicheConfig";
 
@@ -42,7 +43,7 @@ let pipelineTail: Promise<unknown> = Promise.resolve();
 
 export async function runReelPipeline(options?: RunReelPipelineOptions | string): Promise<RunReelPipelineResult> {
   const opts = typeof options === "string" ? { workDir: options } : options ?? {};
-  const { workDir, voice = "alloy", subtitleSize = "m", niche = "financial" } = opts;
+  const { workDir, voice = "alloy", subtitleSize = "s", niche = "financial" } = opts;
   const resolvedWorkDir = workDir ?? path.join(getPipelineTmpRoot(), randomUUID());
   if (!fs.existsSync(resolvedWorkDir)) {
     fs.mkdirSync(resolvedWorkDir, { recursive: true });
@@ -64,7 +65,12 @@ export async function runReelPipeline(options?: RunReelPipelineOptions | string)
       await capAudioDurationInPlace(voicePath);
 
       const defaultKeyword = SCENE_KEYWORDS[niche];
-      const scenes = await generateSceneVideos(script, defaultKeyword);
+      const scenes = await generateSceneVideos(script, defaultKeyword, {
+        title: content.title,
+        content: content.content,
+        tickerSymbol: content.tickerSymbol,
+        niche,
+      });
       if (!scenes || scenes.length === 0) {
         throw new Error("No scenes generated");
       }
@@ -78,11 +84,18 @@ export async function runReelPipeline(options?: RunReelPipelineOptions | string)
 
       const captionsPath = await generateCaptions(voicePath, "captions.srt");
 
+      const quoteProof =
+        niche === "financial" && content.tickerSymbol
+          ? await fetchQuoteProof(content.tickerSymbol)
+          : null;
+
       const videoPath = await createDynamicVideo({
         scenes: sceneSegments,
         voicePath,
         captionFile: captionsPath,
         tickerSymbol: content.tickerSymbol,
+        showDisclaimer: niche === "financial",
+        quoteProof,
         output: "dynamic_reel.mp4",
         subtitleSize,
       });

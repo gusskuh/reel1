@@ -40,16 +40,16 @@ export function nicheDisplayLabel(niche: Niche): string {
   return hit?.label ?? niche;
 }
 
-/** Default stock-search hint per niche (broadcast-style free stock, not wire footage). */
+/** Default stock-search hint per niche (topic-shaped; used after story-specific queries). */
 export const SCENE_KEYWORDS: Record<Niche, string> = {
-  financial: "trading floor stock exchange news",
-  general: "newsroom press conference journalism",
-  world: "international city skyline diplomacy",
-  nation: "washington capitol news reporting",
-  business: "corporate skyline boardroom news",
-  technology: "data center servers technology news",
-  entertainment: "red carpet concert crowd nightlife",
-  sports: "stadium crowd sports broadcast",
-  science: "laboratory research telescope science",
-  health: "hospital exterior ambulance medical",
+  financial: "financial district skyline",
+  general: "city skyline building exterior",
+  world: "international city skyline",
+  nation: "us capitol building exterior",
+  business: "corporate skyscraper exterior",
+  technology: "data center server room",
+  entertainment: "concert stage lights empty",
+  sports: "empty stadium lights arena",
+  science: "laboratory science equipment",
+  health: "hospital building exterior",
 };

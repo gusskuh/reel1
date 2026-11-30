@@ -8,6 +8,9 @@ node_modules/
 .env.*.local
 .env.example
 
+# Local runtime state (headline rotation between generates — not source code)
+data/
+
 # YouTube OAuth token (contains sensitive credentials)
 youtube_token.json
 

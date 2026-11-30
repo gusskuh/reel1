@@ -1,74 +1,61 @@
 import { OpenAI } from "openai";
 import { fetchBackgroundVideo } from "./fetchBackgroundVideo";
 import { MAX_REEL_SCENES } from "../lib/reelLimits";
+import type { Niche } from "../lib/nicheConfig";
+import { sceneSearchCandidates, topicVisualQueries } from "../lib/stockVisualQueries";
 import dotenv from "dotenv";
 dotenv.config();
 
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-/** Broadcast-flavored stock queries (still free stock — not real wire footage). */
-const DEFAULT_FALLBACK_QUERIES = [
-  "newsroom",
-  "press conference",
-  "breaking news studio",
-  "city skyline night",
-  "journalist reporting",
-  "crowd protest",
-  "parliament building",
-  "trading floor",
-  "server room technology",
-  "ambulance emergency",
-];
+export type SceneVideoContext = {
+  title?: string;
+  content?: string;
+  tickerSymbol?: string;
+  niche?: Niche;
+};
 
-function uniqueQueries(...groups: (string | string[] | undefined)[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  const push = (q: string) => {
-    const t = q.trim();
-    if (!t || seen.has(t.toLowerCase())) return;
-    seen.add(t.toLowerCase());
-    out.push(t);
-  };
-  for (const g of groups) {
-    if (!g) continue;
-    if (Array.isArray(g)) g.forEach((x) => push(String(x)));
-    else push(String(g));
-  }
-  return out;
-}
+export async function generateSceneVideos(
+  script: string,
+  defaultKeyword = "stock market chart",
+  context: SceneVideoContext = {}
+) {
+  const niche = context.niche ?? "financial";
+  const tickerHint = context.tickerSymbol
+    ? `Ticker/symbol for this story: ${context.tickerSymbol}.`
+    : "";
+  const titleHint = context.title ? `Headline: ${context.title}` : "";
 
-/** Build search strings: full phrase first (up to 5 terms), then each term, then global fallbacks. */
-function stockQueryCandidates(sceneKeywords: string[], defaultKeyword: string): string[] {
-  const cleaned = sceneKeywords.map((k) => k.trim()).filter(Boolean);
-  const base = cleaned.length ? cleaned : [defaultKeyword];
-  const primary = base.slice(0, 5).join(" ");
-
-  return uniqueQueries(primary, base, DEFAULT_FALLBACK_QUERIES);
-}
-
-export async function generateSceneVideos(script: string, defaultKeyword = "motivation") {
   const prompt = `
 Split this narration into short visual scenes (max 5 seconds each).
 Use at most ${MAX_REEL_SCENES} scenes total (~30 seconds of video).
 For each scene, return JSON with "text" (narration snippet) and "keywords" (3 to 5 short stock-footage search terms).
 
-Keyword style — make b-roll feel like TV/news packages (NOT lifestyle/motivational stock):
-- Prefer: newsroom, press conference, reporter mic, city streets, government building, trading floor, hospital exterior, stadium crowd, protest march, satellite dish, news desk, skyline, emergency lights, factory, parliament.
-- Avoid generic: smiling office handshake, yoga, coffee latte, abstract neon, slow-mo generic "success".
-- Each scene's keywords should be visually concrete and distinct from the other scenes.
-- All lowercase, no hashtags, no brand names (no reuters/cnn/bbc — those are not searchable stock terms we can use).
+CRITICAL — B-roll must MATCH THE SPOKEN LINE (what pro finance TikToks do):
+- Pull the concrete noun from THAT scene's narration first: if it says "humanoid robots", search "humanoid robot" / "robot walking" — NOT a generic factory.
+- If it says Wall Street / traders / markets, prefer "wall street" / "trading floor" / "nyse" — NOT wind turbines, nature, or random energy B-roll.
+- Good examples: "humanoid robot", "tesla robotoptimus", "nvidia gpu closeup", "wall street traders", "federal reserve building", "bitcoin coins".
+- Company / product / place names ARE allowed as search terms.
+- Prefer no staged lifestyle humans (handshake, smiling office). Exception: trading floors, robots/humanoids, crowds when the line is about that.
+- Avoid news-brand names (reuters, cnn, bbc) and vague filler ("motivation", "success").
+- Each scene's keywords should be visually distinct but locked to that sentence's subject.
+- All lowercase, no hashtags.
+
+${titleHint}
+${tickerHint}
+Niche: ${niche}
 
 Narration:
 ${script}
 
-Return JSON in format: {"scenes": [{"text": "...", "keywords": ["term1", "term2", "term3", "term4", "term5"]}, ...]}
-Each scene must include at least 3 keywords in "keywords" (up to 5).
+Return JSON: {"scenes": [{"text": "...", "keywords": ["term1", "term2", "term3"]}, ...]}
+Each scene needs 3–5 keywords.
 `;
 
   const response = await client.chat.completions.create({
     model: "gpt-4o-mini",
     response_format: { type: "json_object" },
-    messages: [{ role: "user", content: prompt + "\n\nReturn JSON in format: {\"scenes\": [...]}" }],
+    messages: [{ role: "user", content: prompt }],
   });
 
   const content = response.choices[0]?.message?.content || "{}";
@@ -86,6 +73,14 @@ Each scene must include at least 3 keywords in "keywords" (up to 5).
     throw new Error("No scenes generated from script");
   }
 
+  const topicQueries = topicVisualQueries({
+    title: context.title,
+    content: context.content,
+    tickerSymbol: context.tickerSymbol,
+    niche,
+  });
+  console.log(`🎯 Topic visual bank (${topicQueries.length}): ${topicQueries.slice(0, 6).join(" | ")}`);
+
   // Same reel: never reuse the same stock clip id across scenes
   const usedClipIds = new Set<string>();
 
@@ -96,13 +91,15 @@ Each scene must include at least 3 keywords in "keywords" (up to 5).
         : scene.keyword
           ? [String(scene.keyword)]
           : [];
-    const candidates = stockQueryCandidates(raw, defaultKeyword);
+    // Cap how many API tries per scene so a miss doesn't burn the whole job
+    const candidates = sceneSearchCandidates(raw, topicQueries, defaultKeyword).slice(0, 10);
     let saved: string | null = null;
     for (const query of candidates) {
       console.log(`🎥 Scene ${i + 1} — trying stock: "${query}"`);
       try {
         saved = await fetchBackgroundVideo(query, `scene_${i + 1}.mp4`, {
           excludeIds: usedClipIds,
+          relevanceHints: [...raw, scene.text || "", context.title || ""].filter(Boolean),
         });
         if (saved) break;
       } catch (error) {

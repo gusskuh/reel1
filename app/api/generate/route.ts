@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     "127.0.0.1";
 
   let voice: "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer" = "alloy";
-  let subtitleSize: "s" | "m" | "l" = "m";
+  let subtitleSize: "s" | "m" | "l" = "s";
   let niche: Niche = "financial";
   let previousJobId: string | undefined;
   try {

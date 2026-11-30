@@ -96,7 +96,7 @@ export default function HomeClient({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [voice, setVoice] = useState("alloy");
-  const [subtitleSize, setSubtitleSize] = useState<"s" | "m" | "l">("m");
+  const [subtitleSize, setSubtitleSize] = useState<"s" | "m" | "l">("s");
   const [niche, setNiche] = useState<Niche>(() => initialNiche ?? "financial");
   const { rateLimit, setRateLimit, refresh: refreshRateLimit } = useRateLimit();
   const [quotaGate, setQuotaGate] = useState<"none" | "register" | "credits">("none");
@@ -839,7 +839,7 @@ export default function HomeClient({
                       </p>
                     ) : (
                       <p style={{ fontSize: "0.85rem", color: "#9ca3af", marginBottom: "0.75rem" }}>
-                        Post this reel directly to TikTok.
+                        Connect TikTok to send this reel to your inbox as a draft.
                       </p>
                     )}
 

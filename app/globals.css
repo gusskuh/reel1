@@ -21,6 +21,18 @@ a {
   text-decoration: none;
 }
 
+/* Native <select> dropdowns: Windows paints options with a light panel;
+   without this, light text becomes white-on-white / unreadable. */
+select {
+  color-scheme: dark;
+}
+
+select option,
+select optgroup {
+  background-color: #14141f;
+  color: #e8e8e8;
+}
+
 /* ── Atmospheric orb background ── */
 @keyframes orb-drift-1 {
   0%, 100% { transform: translate(0, 0) scale(1); }

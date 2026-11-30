@@ -4,6 +4,7 @@
  */
 import axios from "axios";
 import type { GNewsCategory } from "./nicheConfig";
+import { preferUnseenStories, rememberStoryPick } from "./recentStoryPicks";
 
 export interface GNewsArticlePick {
   title: string;
@@ -38,11 +39,20 @@ export async function fetchGNewsArticle(category: GNewsCategory): Promise<GNewsA
     }
 
     const articles = res.data.articles ?? [];
-    const usable = articles.filter((a) => a.title && (a.description || a.content));
+    const usable = preferUnseenStories(
+      articles
+        .filter((a) => a.title && (a.description || a.content))
+        .map((a) => ({
+          title: a.title as string,
+          description: a.description,
+          content: a.content,
+        }))
+    );
     if (usable.length === 0) return null;
 
     const pick = usable[Math.floor(Math.random() * usable.length)];
     const title = pick.title ?? "News";
+    rememberStoryPick(title);
     const body = [pick.description, pick.content].filter(Boolean).join("\n\n").trim();
     return {
       title,

@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import fs from "fs";
 import path from "path";
 import { MAX_REEL_DURATION_SEC } from "../lib/reelLimits";
+import type { QuoteProof } from "../lib/fetchQuoteProof";
+import { writeProofAss } from "../lib/writeProofAss";
 import ffmpeg from "fluent-ffmpeg";
 import ffmpegPath from "ffmpeg-static";
 import { path as ffprobePath } from "ffprobe-static";
@@ -25,6 +27,11 @@ const OUTPUT_H = 1280;
 const OUT_SCALE = OUTPUT_W / 1080;
 const TICKER_FONT_PX = Math.round(48 * OUT_SCALE);
 const TICKER_BOX_Y = Math.round(40 * OUT_SCALE);
+/** Raise bottom-aligned captions / disclaimer (~20% of frame height). */
+const BOTTOM_LIFT_PX = Math.round(OUTPUT_H * 0.2);
+/** Extra lift for captions only — keeps a clear gap above the disclaimer box. */
+const SUBTITLE_ABOVE_DISCLAIMER_PX = Math.round(OUTPUT_H * 0.08);
+
 /**
  * ASS margins per subtitle preset: bigger type needs more side inset (outline/glow clipping)
  * and higher bottom inset (multi-line blocks stay in frame). Inset is a margin — lower = wider text.
@@ -36,17 +43,17 @@ const SUBTITLE_ASS_LAYOUT: Record<
   s: {
     fontPx: Math.max(34, Math.round(44 * OUT_SCALE)),
     sideInset: Math.max(58, Math.round(OUTPUT_W * 0.09)),
-    marginV: Math.round(76 * OUT_SCALE),
+    marginV: Math.round(76 * OUT_SCALE) + BOTTOM_LIFT_PX + SUBTITLE_ABOVE_DISCLAIMER_PX,
   },
   m: {
     fontPx: Math.max(54, Math.round(72 * OUT_SCALE)),
     sideInset: Math.max(72, Math.round(OUTPUT_W * 0.11)),
-    marginV: Math.round(108 * OUT_SCALE),
+    marginV: Math.round(108 * OUT_SCALE) + BOTTOM_LIFT_PX + SUBTITLE_ABOVE_DISCLAIMER_PX,
   },
   l: {
     fontPx: Math.max(66, Math.round(90 * OUT_SCALE)),
     sideInset: Math.max(92, Math.round(OUTPUT_W * 0.13)),
-    marginV: Math.round(138 * OUT_SCALE),
+    marginV: Math.round(138 * OUT_SCALE) + BOTTOM_LIFT_PX + SUBTITLE_ABOVE_DISCLAIMER_PX,
   },
 };
 
@@ -56,6 +63,13 @@ const VIDEO_BURNED_FILE = "video_burned.mp4";
 const CAPTIONS_ASS_FILE = "captions.ass";
 /** Ticker as ASS — many static Linux builds (e.g. johnvansickle) have libass but no `drawtext` (no libfreetype). */
 const TICKER_ASS_FILE = "ticker.ass";
+/** Tiny compliance footer for finance reels. */
+const DISCLAIMER_ASS_FILE = "disclaimer.ass";
+const DISCLAIMER_FONT_PX = Math.max(28, Math.round(34 * OUT_SCALE));
+const DISCLAIMER_MARGIN_V = Math.max(14, Math.round(22 * OUT_SCALE)) + BOTTOM_LIFT_PX;
+const DISCLAIMER_TEXT = "Not financial advice. For information only.";
+/** Mid-reel ticker proof card (price / % / sparkline). */
+const PROOF_ASS_FILE = "proof.ass";
 
 /** Single-threaded x264 lowers peak RAM on tight hosts. */
 const X264_THREADS = "1";
@@ -119,10 +133,23 @@ export async function createDynamicVideo(options: {
   voicePath: string;
   captionFile?: string;
   tickerSymbol?: string;
+  /** Burn a small "not financial advice" footer (finance niche). */
+  showDisclaimer?: boolean;
+  /** Live quote + sparkline card mid-reel (finance). */
+  quoteProof?: QuoteProof | null;
   output?: string;
   subtitleSize?: SubtitleSize;
 }) {
-  const { scenes, voicePath, captionFile, tickerSymbol, output = "dynamic_reel.mp4", subtitleSize = "s" } = options;
+  const {
+    scenes,
+    voicePath,
+    captionFile,
+    tickerSymbol,
+    showDisclaimer = false,
+    quoteProof = null,
+    output = "dynamic_reel.mp4",
+    subtitleSize = "s",
+  } = options;
 
   if (!fs.existsSync(voicePath)) throw new Error(`Missing voice file: ${voicePath}`);
 
@@ -354,6 +381,8 @@ export async function createDynamicVideo(options: {
   const videoBurned = path.resolve(VIDEO_BURNED_FILE);
   const captionsAss = path.resolve(CAPTIONS_ASS_FILE);
   const tickerAss = path.resolve(TICKER_ASS_FILE);
+  const disclaimerAss = path.resolve(DISCLAIMER_ASS_FILE);
+  const proofAss = path.resolve(PROOF_ASS_FILE);
   const unlinkIfExists = (p: string) => {
     if (fs.existsSync(p)) fs.unlinkSync(p);
   };
@@ -364,11 +393,22 @@ export async function createDynamicVideo(options: {
   if (tickerSymbol) {
     writeTickerAss(tickerAss, tickerSymbol, audioDuration + 5);
   }
+  if (showDisclaimer) {
+    writeDisclaimerAss(disclaimerAss, audioDuration + 5);
+  }
+  if (quoteProof) {
+    writeProofAss(proofAss, quoteProof, audioDuration, {
+      playResX: OUTPUT_W,
+      playResY: OUTPUT_H,
+    });
+  }
 
   const vf = buildVfBurnChain({
     captionFile,
     captionsAssPath: captionsAss,
     tickerAssPath: tickerSymbol ? tickerAss : undefined,
+    disclaimerAssPath: showDisclaimer ? disclaimerAss : undefined,
+    proofAssPath: quoteProof ? proofAss : undefined,
   });
 
   const combinedAbs = path.resolve(combinedPath);
@@ -424,6 +464,8 @@ export async function createDynamicVideo(options: {
     unlinkIfExists(videoBurned);
     unlinkIfExists(captionsAss);
     unlinkIfExists(tickerAss);
+    unlinkIfExists(disclaimerAss);
+    unlinkIfExists(proofAss);
     throw err;
   }
 
@@ -436,6 +478,8 @@ export async function createDynamicVideo(options: {
   unlinkIfExists(videoBurned);
   unlinkIfExists(captionsAss);
   unlinkIfExists(tickerAss);
+  unlinkIfExists(disclaimerAss);
+  unlinkIfExists(proofAss);
 
   return output;
 }
@@ -464,6 +508,8 @@ function buildVfBurnChain(opts: {
   captionsAssPath: string;
   /** Second `subtitles=` pass — ticker on top (libass; no `drawtext`). */
   tickerAssPath?: string;
+  disclaimerAssPath?: string;
+  proofAssPath?: string;
 }): string {
   const filters: string[] = [`scale=${OUTPUT_W}:${OUTPUT_H}`];
   if (opts.captionFile && fs.existsSync(opts.captionFile) && fs.existsSync(opts.captionsAssPath)) {
@@ -471,6 +517,12 @@ function buildVfBurnChain(opts: {
   }
   if (opts.tickerAssPath && fs.existsSync(opts.tickerAssPath)) {
     filters.push(`subtitles='${escapePathForVideoFilter(opts.tickerAssPath)}'`);
+  }
+  if (opts.proofAssPath && fs.existsSync(opts.proofAssPath)) {
+    filters.push(`subtitles='${escapePathForVideoFilter(opts.proofAssPath)}'`);
+  }
+  if (opts.disclaimerAssPath && fs.existsSync(opts.disclaimerAssPath)) {
+    filters.push(`subtitles='${escapePathForVideoFilter(opts.disclaimerAssPath)}'`);
   }
   return filters.join(",");
 }
@@ -495,6 +547,30 @@ Style: Ticker,Arial,${TICKER_FONT_PX},&H00FFFFFF,&H000000FF,&H00000000,&HC000000
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.00,${end},Ticker,,0,0,0,,{\\an8\\pos(${x},${y})\\b1}${label}
+`;
+  fs.writeFileSync(assPath, header, "utf8");
+}
+
+/** Bottom compliance footer for finance reels. */
+function writeDisclaimerAss(assPath: string, durationSec: number): void {
+  const end = secondsToAssTime(Math.max(0, durationSec));
+  const label = escapeAssDialogueRow(DISCLAIMER_TEXT);
+  // BorderStyle 3 = opaque box; OutlineColour is the box fill (black), Outline pads the text.
+  const boxPad = Math.max(10, Math.round(DISCLAIMER_FONT_PX * 0.45));
+  const header = `[Script Info]
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: ${OUTPUT_W}
+PlayResY: ${OUTPUT_H}
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Disclaimer,Arial,${DISCLAIMER_FONT_PX},&H00E8E8E8,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,3,${boxPad},0,2,28,28,${DISCLAIMER_MARGIN_V},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,${end},Disclaimer,,0,0,0,,{\\an2}${label}
 `;
   fs.writeFileSync(assPath, header, "utf8");
 }
