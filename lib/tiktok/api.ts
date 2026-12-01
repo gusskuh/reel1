@@ -18,17 +18,21 @@ export async function exchangeAuthorizationCode(
   code: string,
   clientKey: string,
   clientSecret: string,
-  redirectUri: string
+  redirectUri: string,
+  codeVerifier?: string
 ): Promise<TikTokToken> {
+  const body: Record<string, string> = {
+    client_key: clientKey,
+    client_secret: clientSecret,
+    code,
+    grant_type: "authorization_code",
+    redirect_uri: redirectUri,
+  };
+  if (codeVerifier) body.code_verifier = codeVerifier;
+
   const response = await axios.post(
     `${TIKTOK_BASE_URL}/v2/oauth/token/`,
-    formBody({
-      client_key: clientKey,
-      client_secret: clientSecret,
-      code,
-      grant_type: "authorization_code",
-      redirect_uri: redirectUri,
-    }),
+    formBody(body),
     {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
     }

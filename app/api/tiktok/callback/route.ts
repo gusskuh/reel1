@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { exchangeAuthorizationCode } from "@/lib/tiktok/api";
 import { getAppOriginFromRequest } from "@/lib/appOrigin";
+import { resolveTikTokRedirectUri } from "@/lib/tiktok/redirectUri";
 
 export const runtime = "nodejs";
 import {
   TIKTOK_OAUTH_STATE_COOKIE,
+  TIKTOK_PKCE_COOKIE,
   TIKTOK_TOKEN_COOKIE,
   serializeTokenCookie,
   stateCookieOptions,
@@ -12,11 +14,20 @@ import {
   getSessionSecret,
 } from "@/lib/tiktok/webSession";
 
-function clearStateCookie(res: NextResponse) {
+function clearOauthCookies(res: NextResponse) {
   res.cookies.set(TIKTOK_OAUTH_STATE_COOKIE, "", {
     ...stateCookieOptions,
     maxAge: 0,
   });
+  res.cookies.set(TIKTOK_PKCE_COOKIE, "", {
+    ...stateCookieOptions,
+    maxAge: 0,
+  });
+}
+
+function readCookie(cookieHeader: string | null, name: string): string | undefined {
+  const match = cookieHeader?.match(new RegExp(`${name}=([^;]+)`));
+  return match?.[1]?.trim();
 }
 
 function callbackOrigin(req: Request): string {
@@ -45,26 +56,23 @@ export async function GET(req: Request) {
     const res = NextResponse.redirect(
       `${origin}/?tiktok_error=${encodeURIComponent(oauthError)}`
     );
-    clearStateCookie(res);
+    clearOauthCookies(res);
     return res;
   }
 
   const cookieHeader = req.headers.get("cookie");
-  const match = cookieHeader?.match(
-    new RegExp(`${TIKTOK_OAUTH_STATE_COOKIE}=([^;]+)`)
-  );
-  const storedState = match?.[1]?.trim();
+  const storedState = readCookie(cookieHeader, TIKTOK_OAUTH_STATE_COOKIE);
+  const codeVerifier = readCookie(cookieHeader, TIKTOK_PKCE_COOKIE);
 
   if (!code || !state || !storedState || state !== storedState) {
     const res = NextResponse.redirect(`${origin}/?tiktok_error=invalid_state`);
-    clearStateCookie(res);
+    clearOauthCookies(res);
     return res;
   }
 
   const clientKey = process.env.TIKTOK_CLIENT_KEY;
   const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
-  const redirectUri =
-    process.env.TIKTOK_REDIRECT_URI || `${origin}/api/tiktok/callback`;
+  const redirectUri = resolveTikTokRedirectUri(req);
 
   if (!clientKey || !clientSecret) {
     return NextResponse.json(
@@ -78,7 +86,8 @@ export async function GET(req: Request) {
       code,
       clientKey,
       clientSecret,
-      redirectUri
+      redirectUri,
+      codeVerifier
     );
 
     const res = NextResponse.redirect(`${origin}/?tiktok=connected`);
@@ -87,7 +96,7 @@ export async function GET(req: Request) {
       serializeTokenCookie(token),
       tokenCookieOptions
     );
-    clearStateCookie(res);
+    clearOauthCookies(res);
     return res;
   } catch (e) {
     const msg =
@@ -95,7 +104,7 @@ export async function GET(req: Request) {
     const res = NextResponse.redirect(
       `${origin}/?tiktok_error=${encodeURIComponent(msg)}`
     );
-    clearStateCookie(res);
+    clearOauthCookies(res);
     return res;
   }
 }

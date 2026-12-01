@@ -3,6 +3,8 @@ import { sealPayload, openPayload } from "./cookieCrypto";
 
 export const TIKTOK_TOKEN_COOKIE = "tt_session";
 export const TIKTOK_OAUTH_STATE_COOKIE = "tt_oauth_state";
+/** PKCE code_verifier for authorize → token exchange (required for localhost/desktop). */
+export const TIKTOK_PKCE_COOKIE = "tt_oauth_pkce";
 
 const TOKEN_COOKIE_MAX_AGE = 60 * 60 * 24 * 14; // 14 days
 const STATE_COOKIE_MAX_AGE = 600; // 10 min

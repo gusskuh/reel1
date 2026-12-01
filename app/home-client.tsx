@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import posthog from "posthog-js";
-import { NICHE_OPTIONS, nicheDisplayLabel, type Niche } from "@/lib/nicheConfig";
+import { NICHE_OPTIONS, isValidNiche, nicheDisplayLabel, type Niche } from "@/lib/nicheConfig";
 import { NICHE_SEO } from "@/lib/nicheSeoContent";
 import { USER_SIGNUP_REEL_CREDITS } from "@/lib/reelQuotaConstants";
 import GeneratingStatus from "./components/GeneratingStatus";
@@ -111,6 +111,9 @@ export default function HomeClient({
   const [tiktokCaption, setTiktokCaption] = useState<string | null>(null);
   const [tiktokCaptionCopied, setTiktokCaptionCopied] = useState(false);
 
+  /** Survive full-page TikTok OAuth redirect (React state is wiped). */
+  const TIKTOK_REEL_RESUME_KEY = "reelgen:tiktok_resume";
+
   const refreshTiktokStatus = useCallback(async () => {
     try {
       const r = await fetch("/api/tiktok/status");
@@ -150,6 +153,25 @@ export default function HomeClient({
     const params = new URLSearchParams(window.location.search);
     if (params.get("tiktok") === "connected") {
       refreshTiktokStatus();
+      try {
+        const raw = sessionStorage.getItem(TIKTOK_REEL_RESUME_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw) as {
+            jobId?: string;
+            videoUrl?: string;
+            niche?: Niche;
+          };
+          if (saved.jobId && saved.videoUrl) {
+            setJobId(saved.jobId);
+            setVideoUrl(saved.videoUrl);
+            setStatus("completed");
+            setLoading(false);
+            if (saved.niche && isValidNiche(saved.niche)) setNiche(saved.niche);
+          }
+        }
+      } catch {
+        /* ignore bad resume payload */
+      }
       window.history.replaceState({}, "", window.location.pathname);
     }
     const terr = params.get("tiktok_error");
@@ -847,6 +869,19 @@ export default function HomeClient({
                     {!tiktokConnected ? (
                       <a
                         href="/api/tiktok/auth"
+                        onClick={() => {
+                          if (typeof window === "undefined") return;
+                          if (jobId && videoUrl && status === "completed") {
+                            try {
+                              sessionStorage.setItem(
+                                TIKTOK_REEL_RESUME_KEY,
+                                JSON.stringify({ jobId, videoUrl, niche })
+                              );
+                            } catch {
+                              /* private mode / quota */
+                            }
+                          }
+                        }}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
@@ -889,7 +924,12 @@ export default function HomeClient({
                     )}
                     {tiktokShareUrl && (
                       <p style={{ marginTop: "0.75rem", fontSize: "0.85rem" }}>
-                        <a href={tiktokShareUrl} style={{ color: "#a78bfa" }} rel="noopener noreferrer">
+                        <a
+                          href={tiktokShareUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: "#a78bfa" }}
+                        >
                           Open TikTok link →
                         </a>
                       </p>
