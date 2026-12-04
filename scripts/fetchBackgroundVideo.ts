@@ -14,6 +14,7 @@ dotenv.config();
 const PEXELS_API_KEY = process.env.PEXELS_API_KEY;
 const PIXABAY_API_KEY = process.env.PIXABAY_API_KEY;
 const COVERR_API_KEY = process.env.COVERR_API_KEY;
+const MIN_RELEVANCE_TO_USE = Number(process.env.STOCK_MIN_RELEVANCE || "1");
 
 interface VideoFile {
   id?: number;
@@ -187,6 +188,7 @@ async function fetchFromPexels(
     if (!file?.link) continue;
 
     const rel = scoreClipRelevance(q, { url: selected.url }, relevanceHints);
+    if (rel < MIN_RELEVANCE_TO_USE) continue;
     console.log(
       `📦 Pexels #${selected.id} (rel ${rel.toFixed(1)}, ${file.width}×${file.height}) → ${filename}`
     );
@@ -279,6 +281,7 @@ async function fetchFromPixabay(
     if (!file?.url) continue;
 
     const rel = scoreClipRelevance(q, { tags: hit.tags }, relevanceHints);
+    if (rel < MIN_RELEVANCE_TO_USE) continue;
     console.log(
       `📦 Pixabay #${hit.id} (rel ${rel.toFixed(1)}, ${file.width}×${file.height}) → ${filename}`
     );
@@ -374,6 +377,7 @@ async function fetchFromCoverr(
       { title: hit.title, tags: hit.tags, description: hit.description },
       relevanceHints
     );
+    if (rel < MIN_RELEVANCE_TO_USE) continue;
     console.log(`📦 Coverr #${hit.id} (rel ${rel.toFixed(1)}) → ${filename}`);
     const outputPath = await downloadToFile(videoUrl, filename);
     excludeIds?.add(key);

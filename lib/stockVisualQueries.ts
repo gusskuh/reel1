@@ -80,24 +80,64 @@ const TOPIC_VISUALS: { match: RegExp; queries: string[] }[] = [
   { match: /\b(layoff|job cut|hiring|unemployment)\b/i, queries: ["empty office cubicles", "corporate building exterior", "job fair empty hall"] },
 ];
 
-const NICHE_FALLBACKS: Record<Niche, string[]> = {
+/**
+ * Always-on-topic B-roll when GPT/topic searches score too low.
+ * Prefer concrete filmable phrases stock APIs actually index.
+ */
+export const SAFE_BROLL_FALLBACKS: Record<Niche, string[]> = {
   financial: [
-    "stock market chart screen",
+    "stock market chart",
+    "candlestick chart",
+    "japanese candlestick chart",
+    "stock chart going up",
+    "stock chart going down",
+    "wall street",
     "wall street bull statue",
-    "new york stock exchange building",
+    "new york stock exchange",
+    "stock exchange trading floor",
+    "day trading screen",
+    "stock ticker board",
+    "nasdaq market display",
     "financial district skyline",
-    "trading desk monitors empty",
+    "trading desk monitors",
+    "tech stock chart",
+    "data center servers",
+    "circuit board closeup",
+    "silicon valley skyline",
   ],
   general: ["city skyline news", "modern building exterior", "urban street time lapse"],
   world: ["world map globe spin", "international city skyline", "united nations building"],
   nation: ["us capitol building", "washington dc monuments", "american flag building"],
-  business: ["corporate skyscraper exterior", "modern office building", "business district skyline"],
-  technology: ["data center servers", "circuit board closeup", "smartphone technology"],
+  business: [
+    "corporate skyscraper exterior",
+    "business district skyline",
+    "stock market chart",
+    "financial district skyline",
+  ],
+  technology: [
+    "data center servers",
+    "circuit board closeup",
+    "gpu graphics card",
+    "silicon valley skyline",
+    "smartphone technology",
+    "stock market chart",
+  ],
   entertainment: ["concert stage lights empty", "cinema theater exterior", "neon city nightlife"],
   sports: ["empty stadium lights", "sports arena exterior", "olympic track empty"],
   science: ["laboratory equipment", "space telescope observatory", "microscope science"],
   health: ["hospital building exterior", "medical laboratory", "pharmacy shelves"],
 };
+
+/** @deprecated use SAFE_BROLL_FALLBACKS — kept as alias for older call sites */
+const NICHE_FALLBACKS = SAFE_BROLL_FALLBACKS;
+
+/** Rotate safe defaults so consecutive scenes don't all try the same first query. */
+export function safeBrollQueries(niche: Niche, sceneIndex = 0, count = 6): string[] {
+  const list = SAFE_BROLL_FALLBACKS[niche] || SAFE_BROLL_FALLBACKS.financial;
+  if (!list.length) return [];
+  const offset = sceneIndex % list.length;
+  return [...list.slice(offset), ...list.slice(0, offset)].slice(0, count);
+}
 
 function unique(queries: string[]): string[] {
   const seen = new Set<string>();
@@ -154,20 +194,96 @@ export function topicVisualQueries(opts: {
   return unique(out);
 }
 
-/**
- * Per-scene search order: each keyword phrase as its own query → topic bank → niche defaults.
- * Do not mash multiple multi-word keywords into one search (APIs miss those).
- */
-export function sceneSearchCandidates(
-  sceneKeywords: string[],
-  topicQueries: string[],
-  defaultKeyword: string
-): string[] {
-  const cleaned = sceneKeywords
-    .map((k) => k.trim().replace(/\s+/g, " "))
-    .filter(Boolean)
-    // Cap length — stock search hates essay queries
-    .map((k) => (k.split(" ").length > 5 ? k.split(" ").slice(0, 4).join(" ") : k));
+/** Words that pull mood/nature/lifestyle footage; dropped unless the story itself uses them. */
+const OFF_TOPIC_TERMS =
+  /\b(happy|happiness|smil\w*|joy\w*|sad|excit\w*|plants?|flowers?|trees?|forest|nature|garden|wind ?turbines?|windmills?|sunset|sunrise|beach|ocean|mountains?|motivation|success|teamwork|handshake|celebrat\w*|famil(y|ies)|lifestyle)\b/i;
 
-  return unique([...cleaned, ...topicQueries, defaultKeyword, ...NICHE_FALLBACKS.financial]);
+/**
+ * Abstract macro phrases — stock APIs return random lifestyle clips for these.
+ * Drop from the GPT pool; niche/topic banks already cover the visuals.
+ */
+const NON_VISUAL_TERMS =
+  /\b(jobs report|interest rates?|quarterly filing|earnings estimates?|company revenue|financial statements?|price target|guidance|analysts?|estimates?)\b/i;
+
+function cleanQuery(k: string): string {
+  // Fix broken Luna spacing like "w all street" / "stock chart fallin g"
+  let t = k
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\bw all street\b/g, "wall street")
+    .replace(/\bfallin\s*g\b/g, "falling")
+    .replace(/\bquart\s*erly\b/g, "quarterly");
+  // Stock search APIs miss long phrases
+  if (t.split(" ").length > 5) t = t.split(" ").slice(0, 4).join(" ");
+  return t;
+}
+
+/**
+ * Ambiguous GPT terms that stock APIs misread (e.g. "ai chips" → french fries).
+ */
+export function rewriteStockQuery(q: string): string {
+  const t = cleanQuery(q);
+  if (/\b(ai|gpu|nvidia|semi)\b.*\bchips?\b|\bchips?\b.*\b(ai|gpu|nvidia)\b|\bai chips?\b/i.test(t)) {
+    return "semiconductor chip closeup";
+  }
+  if (/^chips?$/i.test(t)) return "computer chip closeup";
+  if (/\bnvidia stock\b/i.test(t)) return "nvidia graphics card";
+  if (/\bstock chart fall/i.test(t)) return "stock chart going down";
+  if (NON_VISUAL_TERMS.test(t)) return "stock market chart screen";
+  return t;
+}
+
+/**
+ * Story-wide keyword pool: GPT terms from the whole script, minus off-topic mood/nature words
+ * that the headline/content never mentions.
+ */
+export function buildStoryKeywordPool(
+  storyKeywords: string[],
+  storyText: string
+): string[] {
+  const text = storyText.toLowerCase();
+  return unique(
+    storyKeywords
+      .map(cleanQuery)
+      .filter(Boolean)
+      .filter((k) => !NON_VISUAL_TERMS.test(k))
+      .filter((k) => {
+        const hit = k.match(OFF_TOPIC_TERMS);
+        return !hit || text.includes(hit[0].toLowerCase());
+      })
+      .map(rewriteStockQuery)
+  );
+}
+
+/**
+ * Per-scene search order:
+ * scene picks → topic/ticker bank → story pool (capped) → safe on-topic defaults.
+ * Always ends with SAFE_BROLL_FALLBACKS so low-score GPT terms never leave a scene empty/random.
+ */
+export function sceneSearchCandidates(opts: {
+  scenePicks: string[];
+  pool: string[];
+  sceneIndex: number;
+  topicQueries: string[];
+  defaultKeyword: string;
+  niche: Niche;
+}): string[] {
+  const { scenePicks, pool, sceneIndex, topicQueries, defaultKeyword, niche } = opts;
+  // Rewrite before search — "ai chips" must never hit stock APIs as food chips.
+  const picks = scenePicks.map(rewriteStockQuery).filter(Boolean);
+
+  const offset = pool.length ? (sceneIndex * 2) % pool.length : 0;
+  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)].map(rewriteStockQuery);
+
+  // Cap speculative terms so slice(0, N) can't cut off the safe list.
+  const primary = unique([
+    ...picks,
+    ...topicQueries.slice(0, 6),
+    ...rotated.slice(0, 4),
+    defaultKeyword,
+  ]).map(rewriteStockQuery);
+
+  const safe = safeBrollQueries(niche, sceneIndex, 8);
+  return unique([...primary, ...safe]);
 }

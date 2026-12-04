@@ -159,7 +159,7 @@ export async function fetchMarketNews(): Promise<NewsItem | null> {
     ]);
 
     const rawPool = dedupeByTitle([...gnews, ...fmp]);
-    const pool = preferUnseenStories(rawPool);
+    const pool = await preferUnseenStories(rawPool);
     if (!pool.length) return null;
 
     const picked = pickWeightedTop(pool, (item) =>
@@ -170,7 +170,7 @@ export async function fetchMarketNews(): Promise<NewsItem | null> {
     );
 
     if (picked) {
-      rememberStoryPick(picked.title);
+      await rememberStoryPick(picked.title);
       console.log(
         `📰 Picked finance story (score ${scoreViralFinanceHeadline(picked.title, {
           symbol: picked.symbol,

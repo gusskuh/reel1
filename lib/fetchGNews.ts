@@ -39,7 +39,7 @@ export async function fetchGNewsArticle(category: GNewsCategory): Promise<GNewsA
     }
 
     const articles = res.data.articles ?? [];
-    const usable = preferUnseenStories(
+    const usable = await preferUnseenStories(
       articles
         .filter((a) => a.title && (a.description || a.content))
         .map((a) => ({
@@ -52,7 +52,7 @@ export async function fetchGNewsArticle(category: GNewsCategory): Promise<GNewsA
 
     const pick = usable[Math.floor(Math.random() * usable.length)];
     const title = pick.title ?? "News";
-    rememberStoryPick(title);
+    await rememberStoryPick(title);
     const body = [pick.description, pick.content].filter(Boolean).join("\n\n").trim();
     return {
       title,

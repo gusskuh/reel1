@@ -9,6 +9,7 @@ dotenv.config();
 const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
+const SCRIPT_MODEL = process.env.OPENAI_SCRIPT_MODEL?.trim() || "gpt-6.2-sol";
 
 export type ScriptNiche = Niche;
 
@@ -61,9 +62,10 @@ ${input.content}
 `;
 
   const completion = await client.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: SCRIPT_MODEL,
     messages: [{ role: "user", content: prompt + LENGTH_RULE }],
-    max_tokens: 240,
+    // Luna may spend many tokens on reasoning before the script text
+    max_completion_tokens: Number(process.env.OPENAI_SCRIPT_MAX_TOKENS || "1200"),
   });
 
   const script = completion.choices[0]?.message?.content?.trim();

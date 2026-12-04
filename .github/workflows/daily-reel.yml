@@ -29,6 +29,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Ephemeral runners lose data/ — restore rotation so we don't re-pick TSLA every day
+      - name: Restore recent story picks
+        uses: actions/cache/restore@v4
+        with:
+          path: data/recent-story-picks.json
+          key: recent-story-picks-${{ github.run_id }}
+          restore-keys: |
+            recent-story-picks-
+
       - name: Create .env file
         run: |
           echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" >> .env
@@ -44,6 +53,11 @@ jobs:
           echo "X_API_SECRET=${{ secrets.X_API_SECRET }}" >> .env
           echo "X_ACCESS_TOKEN=${{ secrets.X_ACCESS_TOKEN }}" >> .env
           echo "X_ACCESS_TOKEN_SECRET=${{ secrets.X_ACCESS_TOKEN_SECRET }}" >> .env
+          echo "UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }}" >> .env
+          echo "UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" >> .env
+          echo "G_NEWS_IO=${{ secrets.G_NEWS_IO }}" >> .env
+          echo "PIXABAY_API_KEY=${{ secrets.PIXABAY_API_KEY }}" >> .env
+          echo "COVERR_API_KEY=${{ secrets.COVERR_API_KEY }}" >> .env
           if [ "${{ inputs.test_mode }}" == "true" ]; then
             echo "UPLOAD_TO_YOUTUBE=false" >> .env
             echo "UPLOAD_TO_TIKTOK=false" >> .env
@@ -121,6 +135,14 @@ jobs:
         continue-on-error: true
         env:
           NODE_ENV: production
+
+      - name: Save recent story picks
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: data/recent-story-picks.json
+          key: recent-story-picks-${{ github.run_id }}
 
       - name: Upload video artifact
         if: always()
