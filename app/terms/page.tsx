@@ -1,23 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_NAME, getSiteUrl } from "@/lib/seoConfig";
+import { getSiteUrl } from "@/lib/seoConfig";
 
-const desc = "Terms of Service for using ReelGen to create AI-powered short-form videos.";
+const APP_NAME = "ReelGenz";
+const CONTACT_EMAIL = "reelgenz.app@gmail.com";
+const desc =
+  "Terms of Service for ReelGenz (www.reelgenz.app), governing use of our AI short-form video generator and TikTok integration.";
 
 export const metadata: Metadata = {
-  title: `Terms of Service`,
+  title: `Terms of Service — ${APP_NAME}`,
   description: desc,
-  keywords: ["ReelGen terms", "AI video generator terms"],
+  keywords: ["ReelGenz terms of service", "ReelGenz terms", "AI video generator terms"],
   alternates: { canonical: "/terms" },
   openGraph: {
-    title: `Terms of Service — ${SITE_NAME}`,
+    title: `Terms of Service — ${APP_NAME}`,
     description: desc,
     url: `${getSiteUrl()}/terms`,
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: `Terms of Service — ${SITE_NAME}`,
+    title: `Terms of Service — ${APP_NAME}`,
     description: desc,
   },
   robots: { index: true, follow: true },
@@ -40,66 +43,128 @@ export default function TermsPage() {
           ← Back
         </Link>
       </p>
-      <h1 style={{ fontSize: "1.75rem", marginBottom: "0.5rem" }}>Terms of Service</h1>
+      <h1 style={{ fontSize: "1.75rem", marginBottom: "0.5rem" }}>
+        Terms of Service — {APP_NAME}
+      </h1>
       <p style={{ color: "#9ca3af", fontSize: "0.875rem", marginBottom: "2rem" }}>
-        Last updated: March 27, 2026
+        Effective date: December 25, 2026
       </p>
 
       <section style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>1. Service</h2>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>1. Acceptance of Terms</h2>
         <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
-          ReelGen (“we”, “us”) provides a tool to generate short video reels from user-selected options
-          and third-party content sources. The service is offered as-is and may change or stop at any
-          time.
+          These Terms of Service (“Terms”) govern your access to and use of {APP_NAME} at{" "}
+          <a href="https://www.reelgenz.app" style={{ color: "#00d4ff" }}>
+            https://www.reelgenz.app
+          </a>{" "}
+          (the “Service”). By accessing or using {APP_NAME}, you agree to be bound by these Terms
+          and our{" "}
+          <Link href="/privacy" style={{ color: "#00d4ff" }}>
+            Privacy Policy
+          </Link>
+          .
         </p>
       </section>
 
       <section style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>2. Your account and use</h2>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>2. Description of Service</h2>
         <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
-          You agree to use ReelGen only for lawful purposes. You are responsible for content you
-          generate, download, or publish using third-party platforms (for example TikTok). You must
-          comply with those platforms’ terms and policies.
+          {APP_NAME} is a web-based tool that helps creators generate short-form vertical video
+          reels from news headlines and user-selected options, with AI-generated scripts, voiceover,
+          captions, and stock footage. Users may download generated videos or optionally upload them
+          as drafts to their connected TikTok account.
         </p>
       </section>
 
       <section style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>3. Third-party services</h2>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>
+          3. Accounts, Credits, and Acceptable Use
+        </h2>
         <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
-          Optional features may connect to third-party APIs (e.g. TikTok OAuth for posting). Those
-          services have their own terms; your use of them is between you and the provider.
+          You are responsible for maintaining the security of your {APP_NAME} account and for all
+          activity under it. You agree to use {APP_NAME} only for lawful purposes and not to abuse,
+          scrape, reverse-engineer, or disrupt the Service. You are solely responsible for reviewing
+          and verifying any video you download or publish, including compliance with applicable laws
+          and third-party platform rules (such as TikTok’s Community Guidelines and Terms of
+          Service).
         </p>
       </section>
 
       <section style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>4. Disclaimer</h2>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>
+          4. Content and Informational Disclaimer
+        </h2>
         <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
-          ReelGen is provided “as is” without warranties of any kind. We are not liable for indirect
-          or consequential damages arising from your use of the service, to the maximum extent allowed
-          by law.
+          Videos generated by {APP_NAME} — including finance, market, or news reels — are provided
+          strictly for informational and entertainment purposes and do not constitute financial,
+          investment, legal, or medical advice. Automated scripts and third-party data may contain
+          errors or delays; always review content before publishing.
+        </p>
+      </section>
+
+      <section style={{ marginBottom: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>
+          5. Third-Party Integrations (Including TikTok)
+        </h2>
+        <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
+          {APP_NAME} offers optional integrations with third-party services such as TikTok (via
+          TikTok Login Kit and Content Posting API) and Stripe for credit purchases. When you
+          connect TikTok, {APP_NAME} uploads videos to your TikTok inbox as drafts only when you
+          initiate the action. Your use of TikTok or other third-party platforms is governed by
+          their respective terms and privacy policies.
+        </p>
+      </section>
+
+      <section style={{ marginBottom: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>
+          6. Intellectual Property
+        </h2>
+        <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
+          {APP_NAME} and its software, branding, and design are owned by us. Subject to these Terms
+          and applicable third-party media licenses, you may download and publish the reels you
+          generate through {APP_NAME} on your own channels.
+        </p>
+      </section>
+
+      <section style={{ marginBottom: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>
+          7. Disclaimers and Limitation of Liability
+        </h2>
+        <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
+          {APP_NAME} is provided on an “as is” and “as available” basis without warranties of any
+          kind, express or implied. To the fullest extent permitted by law, {APP_NAME} and its
+          operators shall not be liable for any indirect, incidental, special, consequential, or
+          punitive damages, or any loss of profits, revenue, or data arising from your use of the
+          Service.
+        </p>
+      </section>
+
+      <section style={{ marginBottom: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>
+          8. Suspension and Changes to Terms
+        </h2>
+        <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
+          We may modify, suspend, or discontinue any part of {APP_NAME}, or update these Terms, at
+          any time. Updated Terms take effect when posted on this page with a revised effective
+          date. Continued use of {APP_NAME} after changes are posted constitutes acceptance of the
+          revised Terms.
         </p>
       </section>
 
       <section>
-        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>5. Contact</h2>
+        <h2 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>9. Contact</h2>
         <p style={{ color: "#d1d5db", fontSize: "0.95rem" }}>
-          For questions about these terms, use the contact method published on the website where
-          ReelGen is hosted.
+          For questions about these Terms or {APP_NAME}, contact us at{" "}
+          <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "#00d4ff" }}>
+            {CONTACT_EMAIL}
+          </a>{" "}
+          or through our{" "}
+          <Link href="/contact" style={{ color: "#00d4ff" }}>
+            Contact page
+          </Link>
+          .
         </p>
       </section>
-
-      <p
-        style={{
-          marginTop: "2rem",
-          paddingTop: "1.5rem",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-          fontSize: "0.8rem",
-          color: "#6b7280",
-        }}
-      >
-        This page is a general template and is not legal advice. Have it reviewed if you rely on it
-        for a production product.
-      </p>
     </main>
   );
 }
