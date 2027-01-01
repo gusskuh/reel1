@@ -14,6 +14,11 @@ export interface Job {
   error?: string;
   createdAt: number;
   niche?: string;
+  /**
+   * Who created the job: "user:<supabase user id>" or "guest:<trusted client ip>".
+   * Absent on jobs created before ownership was recorded; those can't be replaced.
+   */
+  owner?: string;
 }
 
 const JOB_KEY = (id: string) => `reelgen:job:${id}`;
@@ -43,12 +48,13 @@ if (!globalForJobs.jobs) {
 }
 const memoryJobs = globalForJobs.jobs;
 
-export async function createJob(meta?: { niche?: string }): Promise<string> {
+export async function createJob(meta?: { niche?: string; owner?: string }): Promise<string> {
   const id = randomUUID();
   const job: Job = {
     status: "pending",
     createdAt: Date.now(),
     ...(meta?.niche ? { niche: meta.niche } : {}),
+    ...(meta?.owner ? { owner: meta.owner } : {}),
   };
 
   const r = getRedis();
@@ -92,4 +98,14 @@ export async function deleteJob(id: string): Promise<void> {
   } else {
     memoryJobs.delete(id);
   }
+}
+
+/**
+ * A previous job may be deleted (replaced) only by the same requester that created it.
+ * Missing jobs and jobs without an owner are never deletable this way.
+ */
+export function canReplaceJob(job: Job | undefined, requesterOwner: string): boolean {
+  if (!job || typeof job.owner !== "string" || !job.owner) return false;
+  if (!requesterOwner) return false;
+  return job.owner === requesterOwner;
 }

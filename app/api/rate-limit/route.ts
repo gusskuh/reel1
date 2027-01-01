@@ -2,12 +2,11 @@ import { NextResponse } from "next/server";
 import { getReelQuotaSnapshot, getUserReelQuotaWithAdmin } from "@/lib/reelQuota";
 import { getServiceRoleClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { getClientIp } from "@/lib/client-ip";
 
 export async function GET(req: Request) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "127.0.0.1";
+  // Same trusted client IP as /api/generate, so the displayed quota matches enforcement.
+  const ip = getClientIp(req);
 
   const supabase = createClient();
   const {

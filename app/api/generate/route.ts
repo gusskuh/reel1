@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { createJob, deleteJob, setJob } from "@/lib/jobs";
+import { canReplaceJob, createJob, deleteJob, getJob, setJob } from "@/lib/jobs";
+import { getClientIp, guestOwnerId, userOwnerId } from "@/lib/client-ip";
 import { runReelPipeline } from "@/lib/runReelPipeline";
 import {
   getReelQuotaSnapshot,
@@ -20,10 +21,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "127.0.0.1";
+  // Client IP from proxy-set data only (never the client-controlled leftmost X-Forwarded-For).
+  const ip = getClientIp(req);
 
   let voice: "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer" = "alloy";
   let subtitleSize: "s" | "m" | "l" = "s";
@@ -92,12 +91,19 @@ export async function POST(req: Request) {
     }
   }
 
+  const owner = user ? userOwnerId(user.id) : guestOwnerId(ip);
+
+  // Only the requester who created the previous reel may replace (delete) it.
+  // Jobs without a stored owner (created before owners were recorded) are never deleted here.
   if (previousJobId) {
-    removeReelUploadFile(previousJobId);
-    await deleteJob(previousJobId);
+    const previousJob = await getJob(previousJobId);
+    if (canReplaceJob(previousJob, owner)) {
+      removeReelUploadFile(previousJobId);
+      await deleteJob(previousJobId);
+    }
   }
 
-  const jobId = await createJob({ niche });
+  const jobId = await createJob({ niche, owner });
   await setJob(jobId, { status: "processing" });
 
   const uploadsDir = getUploadsDir();
